@@ -13,7 +13,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState<{ id: string; profile: Profile | null; error: string }>()
 
   useEffect(() => {
-    const { data } = supabase!.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data } = supabase!.auth.onAuthStateChange((_e, s) => {
+      setSession(s)
+      if (!s) setLoaded(undefined)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 

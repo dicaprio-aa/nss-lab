@@ -17,7 +17,10 @@ export default function ReportSheet({ r, photos }: { r: Sheet; photos: string[] 
   const rows = Array.from({ length: Math.ceil(photos.length / 2) }, (_, i) => photos.slice(i * 2, i * 2 + 2))
   return (
     <div className="sheet">
-      <h1>REPORTS OF CAMPUS ACTIVITIES</h1>
+      <div className="sheet-heading">
+        <img src="/nss-logo.png" alt="National Service Scheme logo" />
+        <h1>REPORTS OF CAMPUS ACTIVITIES</h1>
+      </div>
       <table>
         <colgroup><col style={{ width: '19%' }} /><col style={{ width: '22.5%' }} /><col style={{ width: '20%' }} /><col style={{ width: '38.5%' }} /></colgroup>
         <tbody>

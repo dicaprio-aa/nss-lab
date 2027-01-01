@@ -96,3 +96,9 @@ The forward-only `012_mobile_workflows.sql` migration adds volunteer blood group
 Migration 012 and the updated `account-auth` Edge Function have not been applied or deployed to Supabase. Review and test them in an approved staging environment, then apply migration 012 once after migration 011 and deploy the updated function before enabling these screens against a live project. Do not rerun migrations already applied to an existing project.
 
 The volunteer credential management changes also require the existing migration 012 schema because volunteer creation uses its `blood_group` column. Do not deploy the updated `admin-users`, `account-settings`, or `complete-password` functions until the project has been reviewed and tested in staging with the required migrations. The repository's security tests validate local RLS constraints and function contracts; they do not create real Supabase Auth users or verify live Edge Function behavior.
+
+## Mobile installation and sign-out
+
+The shared profile menu provides a confirmed, device-local Supabase sign-out for every role. After sign-out, protected routes redirect to `/login`; no account or database records are deleted. Safari users can open the deployed NSS LAB website, tap **Share**, then **Add to Home Screen**. The manifest and Apple touch icons use the existing official emblem at `public/nss-logo.png`.
+
+The iOS Capacitor project uses bundle ID `in.nsslab.app`, display name `NSS LAB`, and an iOS 16.0 deployment target. A native iOS build requires macOS with Xcode. Device/App Store distribution additionally requires an Apple Developer Team, signing certificate, provisioning profile, and App Store Connect setup. No iOS build or signing has been performed from Windows.

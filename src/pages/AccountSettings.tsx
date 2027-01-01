@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { getFunctionError } from '../lib/functionError'
+import { confirmLocalSignOut } from '../lib/logout'
 import { supabase } from '../lib/supabase'
 
 const strongPassword = (value: string) =>
@@ -8,6 +10,7 @@ const strongPassword = (value: string) =>
 
 export default function AccountSettings() {
   const { profile, reload } = useAuth()
+  const navigate = useNavigate()
   const [username, setUsername] = useState(profile?.username ?? '')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -65,8 +68,9 @@ export default function AccountSettings() {
 
   async function signOut() {
     setBusy(true)
-    const { error } = await supabase!.auth.signOut()
-    setMessage(error ? `Could not sign out: ${error.message}` : '')
+    const result = await confirmLocalSignOut()
+    if (result.status === 'error') setMessage(`Could not log out: ${result.message}`)
+    else if (result.status === 'signed-out') navigate('/login', { replace: true })
     setBusy(false)
   }
 

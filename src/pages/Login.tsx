@@ -20,7 +20,7 @@ export default function Login() {
     setBusy(false)
   }
   if (!loginType) return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-4">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4">
       <div className="tile relative overflow-hidden bg-lavender py-10">
         <img src="/nss-logo.png" alt="National Service Scheme logo" className="mb-4 size-24" />
         <h1 className="text-5xl font-bold leading-none">NSS<br />LAB</h1>
@@ -41,7 +41,7 @@ export default function Login() {
     </div>
   )
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-4">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-4">
       <div className="tile relative overflow-hidden bg-lavender py-10">
         <button type="button" onClick={() => { setLoginType(null); setError('') }} className="mb-4 flex items-center gap-2 font-semibold">
           <ArrowLeft size={18} /> Choose login
