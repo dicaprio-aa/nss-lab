@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { getFunctionError } from '../lib/functionError'
 
 export default function Login() {
   const [error, setError] = useState('')
@@ -9,7 +10,7 @@ export default function Login() {
     const f = new FormData(e.currentTarget)
     setBusy(true); setError('')
     const { data, error } = await supabase!.functions.invoke('account-auth', { body: { action: 'sign-in', identifier: String(f.get('identifier')).trim(), password: String(f.get('password')) } })
-    if (error || !data?.access_token || !data?.refresh_token) setError(error?.message ?? data?.error ?? 'Sign in failed. Check your credentials or account status.')
+    if (error || !data?.access_token || !data?.refresh_token) setError(await getFunctionError(error, data))
     else {
       const result = await supabase!.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
       if (result.error) setError(result.error.message)

@@ -3,6 +3,7 @@ import { Search, UserPlus, Pencil, KeyRound, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { roleLabel } from '../lib/nav'
 import type { Role } from '../lib/auth'
+import { getFunctionError } from '../lib/functionError'
 
 type Account = { id: string; full_name: string; username: string | null; email: string | null; phone: string | null; role: Role; unit_id: string | null; department: string | null; semester: number | null; designation: string | null; is_active: boolean; must_change_password: boolean }
 type Unit = { id: string; unit_number: string }
@@ -39,7 +40,7 @@ export default function AdminUsers() {
     if (creating) user.password = get('password')
     const { data, error } = await supabase!.functions.invoke('admin-users', { body: { action, user } })
     setBusy(false)
-    if (error || data?.error) { setMessage(`Not saved: ${data?.error ?? error?.message}`); return }
+    if (error || data?.error) { setMessage(`Not saved: ${await getFunctionError(error, data)}`); return }
     setMessage(creating ? 'Account created. Share the initial credentials securely.' : 'Account updated.')
     setCreating(false); setEditing(null); await refresh()
   }
@@ -48,7 +49,7 @@ export default function AdminUsers() {
     if (!password) return
     if (password.length < 12) { setMessage('Temporary password must be at least 12 characters.'); return }
     const { data, error } = await supabase!.functions.invoke('admin-users', { body: { action: 'reset-password', user: { id: a.id, password } } })
-    setMessage(error || data?.error ? `Password was not reset: ${data?.error ?? error?.message}` : `Password reset for ${a.full_name}. They must change it at next sign-in.`)
+    setMessage(error || data?.error ? `Password was not reset: ${await getFunctionError(error, data)}` : `Password reset for ${a.full_name}. They must change it at next sign-in.`)
     if (!error && !data?.error) await refresh()
   }
   const startEdit = (a: Account) => { setCreating(false); setEditing(a); setMessage('') }

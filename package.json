@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:security": "node tests/rls.test.mjs"
+    "test:security": "node tests/rls.test.mjs && node tests/edge-function-errors.test.mjs"
   },
   "keywords": [],
   "author": "",

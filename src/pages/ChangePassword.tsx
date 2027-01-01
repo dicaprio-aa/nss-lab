@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { getFunctionError } from '../lib/functionError'
 
 export default function ChangePassword() {
   const { reload } = useAuth()
@@ -18,7 +19,7 @@ export default function ChangePassword() {
     if (next === current) return setError('Choose a password different from your current password.')
     setBusy(true); setError('')
     const completed = await supabase!.functions.invoke('complete-password', { body: { current_password: current, new_password: next } })
-    if (completed.error || completed.data?.error) { setError(completed.data?.error ?? completed.error?.message ?? 'Could not complete password change. Sign in again and retry.'); setBusy(false); return }
+    if (completed.error || completed.data?.error) { setError(await getFunctionError(completed.error, completed.data)); setBusy(false); return }
     await reload()
     setBusy(false)
   }
