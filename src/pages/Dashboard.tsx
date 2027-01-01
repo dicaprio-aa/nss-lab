@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { Link } from 'react-router-dom'
+import { Bell } from 'lucide-react'
 
 type Ev = { id: string; title: string; venue: string | null; starts_at: string; status: string }
 type Data = { stats: [string, number][]; events: Ev[]; attendance: { name: string; value: number }[] }
@@ -48,11 +50,32 @@ async function load(volunteer: boolean, uid: string): Promise<Data> {
 export default function Dashboard() {
   const { profile } = useAuth()
   const [data, setData] = useState<Data>()
+  const [notices, setNotices] = useState<{id:string;title:string;priority:string;published_at:string}[]>([])
+  const [unreadNotices, setUnreadNotices] = useState(0)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(day(new Date()))
   const volunteer = profile!.role === 'volunteer'
   const fetchData = () => { setError(''); load(volunteer, profile!.id).then(setData, e => setError(e.message)) }
   useEffect(fetchData, [profile!.id, volunteer])
+  useEffect(() => {
+    let live=true
+    async function loadAnnouncements(){
+      const [a,r]=await Promise.all([
+        supabase!.from('announcements').select('id,title,priority,published_at').is('archived_at',null).lte('published_at',new Date().toISOString()).order('published_at',{ascending:false}).limit(3),
+        supabase!.from('announcement_reads').select('announcement_id'),
+      ])
+      if(!live)return
+      if(!a.error){
+        setNotices(a.data??[])
+        if(!r.error){
+          const readIds=new Set((r.data??[]).map(x=>x.announcement_id))
+          setUnreadNotices((a.data??[]).filter(x=>!readIds.has(x.id)).length)
+        }
+      }
+    }
+    void loadAnnouncements()
+    return()=>{live=false}
+  },[profile!.id])
 
   if (error) return <div className="card"><p role="alert">Could not load the dashboard: {error}</p><button className="btn mt-3" onClick={fetchData}>Try again</button></div>
   if (!data) return <div className="card animate-pulse">Loading dashboard…</div>
@@ -72,6 +95,14 @@ export default function Dashboard() {
           </div>
           <div className="absolute -right-5 -top-4 size-28 rounded-full border-[26px] border-sun" />
           <div className="absolute bottom-3 right-14 size-14 rounded-2xl bg-ink/60" />
+        </section>
+
+        <section className="card">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-xl font-bold"><Bell size={20}/>Announcements {unreadNotices>0&&<span className="grid size-6 place-items-center rounded-full bg-rose text-xs">{unreadNotices}</span>}</h2>
+            <Link to="/notifications" className="text-sm font-semibold underline">View all</Link>
+          </div>
+          {notices.length===0?<p className="mt-3 text-muted">No announcements.</p>:<div className="mt-3 flex flex-col gap-2">{notices.map(n=><Link key={n.id} to="/notifications" className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-3"><div><div className="font-bold">{n.title}</div><div className="text-sm text-muted">{new Date(n.published_at).toLocaleDateString()}</div></div><span className="chip bg-lavender">{n.priority}</span></Link>)}</div>}
         </section>
 
         <div className="grid grid-cols-7 gap-1.5">

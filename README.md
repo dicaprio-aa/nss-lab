@@ -59,6 +59,29 @@ Supabase's free tier has limited or no downloadable backups. Before real use, sc
 ## Open items
 - Desktop reference screenshots
 - Other report formats, if any
-- Password reset, PWA service worker
-- Admin screens for creating accounts (needs a Supabase Edge Function, Phase 2)
+- Staging smoke test for Auth email verification and Edge Functions, PWA service worker
+
 - Tables for camps, tasks, reports, Rudhir Sena, notifications, certificates (added in their phases)
+## Admin-managed authentication
+
+Migration `004_admin_auth.sql` adds usernames, account assignments, designations and the first-login password flag while preserving existing profiles, volunteers and units. Apply it after migrations 001–003 in the current Supabase project. Do not rerun or edit already-applied migrations.
+
+Deploy these Edge Functions from the project root after linking the existing Supabase project:
+
+```powershell
+supabase functions deploy account-auth --no-verify-jwt
+supabase functions deploy admin-users
+supabase functions deploy complete-password
+```
+
+`account-auth` is intentionally callable before sign-in. It resolves an assigned username or full name, checks the account is active, and verifies the password through Supabase Auth. The other functions require a valid caller JWT. `admin-users` independently checks the caller's active Admin profile before creating, editing, or resetting accounts. `complete-password` verifies the current password before changing it and clears the first-login flag only after verifying the new password.
+
+Keep the Supabase `service_role` key exclusively in Edge Function secrets. The functions receive `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from the Supabase project environment. Do not add the service key to `.env.local`, Vite variables, or Git. The frontend continues to use only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+Turn off public sign-ups in Supabase Authentication settings. Configure the Auth email confirmation and redirect URL allow-list for the app's deployed URL and localhost development URL. User email changes are sent through Supabase Auth for verification, and the database mirrors the confirmed email into `profiles`.
+
+After migration and function deployment, sign in with an existing Admin account by its full name. Use User management to create accounts. Every created account is active and requires password change on first sign-in. Use unique usernames and share the initial credentials through a secure channel. Existing accounts keep their current password and do not get forced into a password reset.
+
+Apply `006_password_change_gate.sql` after migration 005 to enforce the first-login password requirement in database access. It blocks normal RLS-protected data until `profiles.must_change_password` is cleared.
+
+The RLS test script now applies migration 004 too. It checks the existing access rules plus profile assignment and first-login flag protections. It does not call a deployed Supabase Auth project or Edge Functions, so the live login, email verification, and password-change flows still need a staging smoke test after deployment.

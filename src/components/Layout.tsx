@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { House, LayoutGrid, ChartColumn, ClipboardCheck, User, Search, LogOut, X } from 'lucide-react'
+import { House, LayoutGrid, ChartColumn, ClipboardCheck, User, Search, LogOut, X, ShieldCheck, Bell } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { nav, roleLabel } from '../lib/nav'
@@ -9,8 +9,25 @@ export default function Layout() {
   const { profile } = useAuth()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
+  const [unread, setUnread] = useState(0)
   const { pathname } = useLocation()
   useEffect(() => { setOpen(false); setQ('') }, [pathname])
+  useEffect(() => {
+    let live=true
+    async function loadUnread(){
+      const [announcements,reads]=await Promise.all([
+        supabase!.from('announcements').select('id').is('archived_at',null).lte('published_at',new Date().toISOString()),
+        supabase!.from('announcement_reads').select('announcement_id'),
+      ])
+      if(!live)return
+      if(!announcements.error&&!reads.error){
+        const readIds=new Set((reads.data??[]).map(r=>r.announcement_id))
+        setUnread((announcements.data??[]).filter(a=>!readIds.has(a.id)).length)
+      }
+    }
+    void loadUnread()
+    return()=>{live=false}
+  },[profile?.id,pathname])
   const p = profile!
   const items = nav.filter(n => n.roles.includes(p.role))
   const name = p.full_name || p.email || 'User'
@@ -40,7 +57,7 @@ export default function Layout() {
     <div className="lg:flex">
       <aside className="sticky top-4 m-4 hidden h-[calc(100vh-2rem)] w-64 shrink-0 flex-col overflow-y-auto rounded-[2rem] bg-ink p-4 lg:flex">
         <div className="flex items-center gap-3 px-2 py-3 text-2xl font-bold text-white"><img src="/nss-logo.png" alt="National Service Scheme logo" className="size-12" />NSS LAB</div>
-        {menu(items)}{signOut}
+      {menu(items)}{p.role === 'admin' && <NavLink to="/admin/users" className="mt-2 flex items-center gap-3 rounded-full px-4 py-2.5 text-white/70"><ShieldCheck size={19} />User management</NavLink>}{signOut}
       </aside>
 
       <div className="mx-auto min-w-0 max-w-6xl flex-1 px-4 pb-32 lg:px-8 lg:pb-8">
@@ -55,9 +72,15 @@ export default function Layout() {
             <div className="text-sm text-muted">{roleLabel[p.role]} · Today {today}</div>
             </div>
           </div>
-          <button onClick={() => setOpen(true)} aria-label="Search modules" className="grid size-11 place-items-center rounded-full border border-line/60 bg-white">
-            <Search size={20} strokeWidth={1.8} />
-          </button>
+          <div className="flex gap-2">
+            <Link to="/notifications" aria-label={`${unread} unread notifications`} className="relative grid size-11 place-items-center rounded-full border border-line/60 bg-white">
+              <Bell size={20} strokeWidth={1.8} />
+              {unread > 0 && <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose px-1 text-xs font-bold">{unread > 99 ? '99+' : unread}</span>}
+            </Link>
+            <button onClick={() => setOpen(true)} aria-label="Search modules" className="grid size-11 place-items-center rounded-full border border-line/60 bg-white">
+              <Search size={20} strokeWidth={1.8} />
+            </button>
+          </div>
         </header>
         <main><Outlet /></main>
       </div>
@@ -76,7 +99,7 @@ export default function Layout() {
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search modules" className="input" />
               <button onClick={() => setOpen(false)} aria-label="Close" className="text-white"><X /></button>
             </div>
-            {menu(items.filter(i => i.label.toLowerCase().includes(q.toLowerCase())))}{signOut}
+            {menu(items.filter(i => i.label.toLowerCase().includes(q.toLowerCase())))}{p.role === 'admin' && 'user management'.includes(q.toLowerCase()) && <NavLink to="/admin/users" className="mt-2 flex items-center gap-3 rounded-full px-4 py-2.5 text-white/70"><ShieldCheck size={19} />User management</NavLink>}{signOut}
           </div>
         </div>
       )}

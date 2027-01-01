@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
-export type Role = 'admin' | 'po' | 'vs' | 'volunteer'
-export type Profile = { id: string; full_name: string; email: string | null; phone: string | null; role: Role; is_active: boolean }
+export type Role = 'admin' | 'po' | 'apo' | 'vs' | 'volunteer'
+export type Profile = { id: string; username: string | null; full_name: string; email: string | null; phone: string | null; role: Role; is_active: boolean; unit_id: string | null; department: string | null; semester: number | null; designation: string | null; must_change_password: boolean }
 type Auth = { loading: boolean; session: Session | null; profile: Profile | null; error: string; reload: () => Promise<void> }
 const Ctx = createContext<Auth>(null!)
 export const useAuth = () => useContext(Ctx)

@@ -18,7 +18,7 @@ export default function Units() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">NSS Units</h1>
-      {(role === 'po' || role === 'admin') && (
+      {(role === 'po' || role === 'apo' || role === 'admin') && (
         <form onSubmit={add} className="card flex flex-wrap items-end gap-3">
           <Field label="Unit number" name="n" required maxLength={20} />
           <button className="btn">Add unit</button>

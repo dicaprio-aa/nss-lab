@@ -10,8 +10,14 @@ import Volunteers from './pages/Volunteers'
 import Units from './pages/Units'
 import Directory from './pages/Directory'
 import Reports from './pages/Reports'
+import ChangePassword from './pages/ChangePassword'
+import AdminUsers from './pages/AdminUsers'
+import Events from './pages/Events'
+import Attendance from './pages/Attendance'
+import Camps from './pages/Camps'
+import Notifications from './pages/Notifications'
 
-const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports /> }
+const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports />, '/events': <Events />, '/attendance': <Attendance />, '/camps': <Camps />, '/notifications': <Notifications /> }
 
 const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="mx-auto mt-24 max-w-md p-4"><div className="card"><h1 className="text-2xl font-bold">{title}</h1><div className="mt-2">{children}</div></div></div>
@@ -27,11 +33,13 @@ function Guarded() {
       <button className="btn mt-4" onClick={() => supabase!.auth.signOut()}>Sign out</button>
     </Notice>
   )
+  if (profile.must_change_password) return <ChangePassword />
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="admin/users" element={profile.role === 'admin' ? <AdminUsers /> : <Navigate to="/" replace />} />
         {nav.filter(n => n.path !== '/' && n.roles.includes(profile.role)).map(n => (
           <Route key={n.path} path={n.path} element={built[n.path] ??
             <div className="card"><h1 className="text-2xl font-bold">{n.label}</h1><p className="mt-2 text-muted">Not built yet. Planned for Phase {n.phase}.</p></div>} />

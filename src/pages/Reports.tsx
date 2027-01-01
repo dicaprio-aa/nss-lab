@@ -136,7 +136,7 @@ export default function Reports() {
       {data.requests.map(r => (
         <div key={r.id} className="tile flex flex-wrap items-center justify-between gap-3 bg-lilac">
           <div><div className="font-bold">{r.volunteers?.full_name ?? 'My request'}</div><div>{r.reason} · <span className="capitalize">{r.status}</span></div></div>
-          {r.status === 'pending' && (profile!.role === 'po' || profile!.role === 'vs') && <div className="flex gap-2"><button className="btn" onClick={() => decide(r.id, 'approved')}>Approve</button><button onClick={() => decide(r.id, 'rejected')}>Reject</button></div>}
+          {r.status === 'pending' && (profile!.role === 'po' || profile!.role === 'apo' || profile!.role === 'vs') && <div className="flex gap-2"><button className="btn" onClick={() => decide(r.id, 'approved')}>Approve</button><button onClick={() => decide(r.id, 'rejected')}>Reject</button></div>}
         </div>
       ))}
       {data.reports.length === 0 && <div className="card text-muted">No reports yet.</div>}

@@ -2,8 +2,8 @@ import { LayoutGrid, Users, Building2, ClipboardCheck, CalendarDays, Tent, ListC
   Info, Contact, Award, ChartColumn, Bell, Settings } from 'lucide-react'
 import type { Role } from './auth'
 
-const all: Role[] = ['admin', 'po', 'vs', 'volunteer']
-const staff: Role[] = ['admin', 'po', 'vs']
+const all: Role[] = ['admin', 'po', 'apo', 'vs', 'volunteer']
+const staff: Role[] = ['admin', 'po', 'apo', 'vs']
 export const nav = [
   { path: '/', label: 'Dashboard', icon: LayoutGrid, roles: all, phase: 1 },
   { path: '/volunteers', label: 'Volunteers', icon: Users, roles: staff, phase: 0 },
@@ -21,4 +21,4 @@ export const nav = [
   { path: '/notifications', label: 'Notifications', icon: Bell, roles: all, phase: 5 },
   { path: '/settings', label: 'Settings', icon: Settings, roles: ['admin'] as Role[], phase: 6 },
 ]
-export const roleLabel: Record<Role, string> = { admin: 'Admin', po: 'Programme Officer', vs: 'Volunteer Secretary', volunteer: 'Volunteer' }
+export const roleLabel: Record<Role, string> = { admin: 'Admin', po: 'Programme Officer', apo: 'Assistant Programme Officer', vs: 'Volunteer Secretary', volunteer: 'Volunteer' }

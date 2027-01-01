@@ -8,8 +8,12 @@ export default function Login() {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     setBusy(true); setError('')
-    const { error } = await supabase!.auth.signInWithPassword({ email: String(f.get('email')), password: String(f.get('password')) })
-    if (error) setError(error.message)
+    const { data, error } = await supabase!.functions.invoke('account-auth', { body: { action: 'sign-in', identifier: String(f.get('identifier')).trim(), password: String(f.get('password')) } })
+    if (error || !data?.access_token || !data?.refresh_token) setError(error?.message ?? data?.error ?? 'Sign in failed. Check your credentials or account status.')
+    else {
+      const result = await supabase!.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
+      if (result.error) setError(result.error.message)
+    }
     setBusy(false)
   }
   return (
@@ -22,7 +26,9 @@ export default function Login() {
         <div className="absolute bottom-4 right-16 size-14 rounded-2xl bg-rose" />
       </div>
       <form onSubmit={submit} className="card flex flex-col gap-3">
-        <label className="font-semibold">Email<input name="email" type="email" required autoComplete="email" className="input mt-1 font-normal" /></label>
+        <h2 className="text-2xl font-bold">Welcome back</h2>
+        <p className="text-sm text-muted">Sign in with your assigned username or full name.</p>
+        <label className="font-semibold">Username or full name<input name="identifier" required autoComplete="username" className="input mt-1 font-normal" /></label>
         <label className="font-semibold">Password<input name="password" type="password" required autoComplete="current-password" className="input mt-1 font-normal" /></label>
         {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
         <button className="btn mt-2" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
