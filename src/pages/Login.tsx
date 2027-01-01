@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { getFunctionError } from '../lib/functionError'
 
 export default function Login() {
-  const [loginType, setLoginType] = useState<'admin' | 'volunteer' | null>(null)
+  const [loginType, setLoginType] = useState<'main' | 'admin' | 'volunteer' | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -27,14 +27,29 @@ export default function Login() {
         <p className="mt-3 max-w-52 font-medium">National Service Scheme Management System</p>
       </div>
       <section className="card">
-        <h2 className="text-2xl font-bold">Choose your login</h2>
+        <h2 className="text-2xl font-bold">Choose your login section</h2>
         <div className="mt-4 grid gap-3">
-          <button className="btn flex items-center justify-center gap-2" onClick={() => setLoginType('admin')}>
-            <ShieldCheck size={19} /> Admin Login
-          </button>
-          <button className="btn flex items-center justify-center gap-2 bg-lavender text-ink" onClick={() => setLoginType('volunteer')}>
-            <Users size={19} /> Volunteer Login
-          </button>
+          <div className="rounded-xl border border-line p-4">
+            <h3 className="font-bold">MAIN</h3>
+            <p className="mb-3 mt-1 text-sm text-muted">The existing authorized Admin account.</p>
+            <button className="btn flex w-full items-center justify-center gap-2" onClick={() => setLoginType('main')}>
+              <ShieldCheck size={19} /> Main Admin Login
+            </button>
+          </div>
+          <div className="rounded-xl border border-line p-4">
+            <h3 className="font-bold">ADMIN</h3>
+            <p className="mb-3 mt-1 text-sm text-muted">Admin-created PO, APO and VS accounts.</p>
+            <button className="btn flex w-full items-center justify-center gap-2 bg-lavender text-ink" onClick={() => setLoginType('admin')}>
+              <Users size={19} /> Staff Login
+            </button>
+          </div>
+          <div className="rounded-xl border border-line p-4">
+            <h3 className="font-bold">VOLUNTEER</h3>
+            <p className="mb-3 mt-1 text-sm text-muted">Individual NSS volunteer accounts.</p>
+            <button className="btn flex w-full items-center justify-center gap-2 bg-lavender text-ink" onClick={() => setLoginType('volunteer')}>
+              <Users size={19} /> Volunteer Login
+            </button>
+          </div>
         </div>
         <p className="mt-4 text-center text-sm text-muted">Accounts are created by NSS administrators.</p>
       </section>
@@ -53,9 +68,9 @@ export default function Login() {
         <div className="absolute bottom-4 right-16 size-14 rounded-2xl bg-rose" />
       </div>
       <form onSubmit={submit} className="card flex flex-col gap-3">
-        <h2 className="text-2xl font-bold">{loginType === 'admin' ? 'Admin Login' : 'Volunteer Login'}</h2>
-        <p className="text-sm text-muted">{loginType === 'admin' ? 'For Admin, PO, APO and VS accounts.' : 'For NSS volunteer accounts.'} Sign in with your assigned username or full name.</p>
-        <label className="font-semibold">Username or full name<input name="identifier" required autoComplete="username" className="input mt-1 font-normal" /></label>
+        <h2 className="text-2xl font-bold">{loginType === 'main' ? 'Main Admin Login' : loginType === 'admin' ? 'Staff Login' : 'Volunteer Login'}</h2>
+        <p className="text-sm text-muted">{loginType === 'main' ? 'For the existing authorized Admin account only.' : loginType === 'admin' ? 'For Admin-created PO, APO and VS accounts.' : 'For individual NSS volunteer accounts.'} Sign in with your email, mobile number, username or full name.</p>
+        <label className="font-semibold">Email, mobile number, username or full name<input name="identifier" required autoComplete="username" className="input mt-1 font-normal" /></label>
         <label className="font-semibold">Password<input name="password" type="password" required autoComplete="current-password" className="input mt-1 font-normal" /></label>
         {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
         <button className="btn mt-2" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

@@ -77,7 +77,7 @@ export default function AccountSettings() {
   return <div className="flex flex-col gap-4">
     <section className="card max-w-lg">
       <h1 className="text-2xl font-bold">Account settings</h1>
-      <p className="mt-1 text-muted">Manage your volunteer login credentials.</p>
+      <p className="mt-1 text-muted">Manage your NSS login credentials.</p>
       <form onSubmit={saveUsername} className="mt-4 flex flex-col gap-3">
         <label className="font-semibold">Username
           <input value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={40} pattern="[A-Za-z0-9._-]+" autoComplete="username" className="input mt-1 font-normal" />

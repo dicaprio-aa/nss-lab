@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     }
     const body = payload as { action?: unknown; identifier?: unknown; password?: unknown; login_type?: unknown }
     if (body.action !== 'sign-in'
-      || !['admin','volunteer'].includes(String(body.login_type))
+      || !['main','admin','volunteer'].includes(String(body.login_type))
       || typeof body.identifier !== 'string'
       || body.identifier.trim().length === 0
       || typeof body.password !== 'string'
@@ -65,20 +65,33 @@ Deno.serve(async (req) => {
     console.log(JSON.stringify({ function: 'account-auth', stage: 'sign_in', outcome: 'started' }))
     const identifier = body.identifier
     const password = body.password
-    const loginType = body.login_type as 'admin' | 'volunteer'
+    const loginType = body.login_type as 'main' | 'admin' | 'volunteer'
     const admin = createClient(url, service, { auth: { persistSession: false } })
     const input = identifier.trim()
     const key = input.toLowerCase()
-    const [byUsername, byName] = await Promise.all([
+    const phoneDigits = input.replace(/\D/g, '')
+    const isPhone = /^[+0-9().\s-]{7,20}$/.test(input) && phoneDigits.length >= 7 && phoneDigits.length <= 15
+    const [byUsername, byName, byEmail, byPhone] = await Promise.all([
       admin.from('profiles').select('id,email,is_active,role').eq('username', key).limit(2),
       admin.from('profiles').select('id,email,is_active,role').eq('full_name', input).limit(2),
+      admin.from('profiles').select('id,email,is_active,role').eq('email', key).limit(2),
+      isPhone
+        ? admin.rpc('lookup_profile_by_phone', { phone_input: input })
+        : Promise.resolve({ data: [], error: null }),
     ])
-    if (byUsername.error || byName.error) return json(req, { error: 'Invalid credentials or account status' }, 401)
-    const rows = [...(byUsername.data ?? []), ...(byName.data ?? [])].filter((row, index, all) => all.findIndex(candidate => candidate.id === row.id) === index)
+    if (byUsername.error || byName.error || byEmail.error || byPhone.error) {
+      return json(req, { error: 'Invalid credentials or account status' }, 401)
+    }
+    const rows = [...(byUsername.data ?? []), ...(byName.data ?? []), ...(byEmail.data ?? []), ...(byPhone.data ?? [])]
+      .filter((row, index, all) => all.findIndex(candidate => candidate.id === row.id) === index)
     if (rows.length !== 1 || !rows[0].email) return json(req, { error: 'Invalid credentials or account status' }, 401)
     if (!rows[0].is_active) return json(req, { error: 'Invalid credentials or account status' }, 401)
-    const isStaff = ['admin','po','apo','vs'].includes(rows[0].role)
-    if ((loginType === 'admin' && !isStaff) || (loginType === 'volunteer' && rows[0].role !== 'volunteer')) {
+    const allowedRoles: Record<'main' | 'admin' | 'volunteer', string[]> = {
+      main: ['admin'],
+      admin: ['po','apo','vs'],
+      volunteer: ['volunteer'],
+    }
+    if (!allowedRoles[loginType].includes(rows[0].role)) {
       return json(req, { error: 'Invalid credentials or account status' }, 401)
     }
     const auth = createClient(url, anon, { auth: { persistSession: false } })

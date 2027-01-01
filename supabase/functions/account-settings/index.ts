@@ -67,7 +67,7 @@ Deno.serve(async req => {
       console.error(JSON.stringify({ function: 'account-settings', stage: 'profile_lookup', outcome: 'failed' }))
       return json(req, { error: 'Could not verify account permissions.' }, 500)
     }
-    if (!profile || profile.role !== 'volunteer' || !profile.is_active) {
+    if (!profile || !['volunteer', 'vs'].includes(profile.role) || !profile.is_active) {
       return json(req, { error: 'Active volunteer account required.' }, 403)
     }
     if (profile.must_change_password) return json(req, { error: 'Change your temporary password before editing account settings.' }, 403)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { House, LayoutGrid, ChartColumn, ClipboardCheck, User, Search, LogOut, X, ShieldCheck, Bell } from 'lucide-react'
+import { House, LayoutGrid, ChartColumn, ClipboardCheck, Activity, User, Search, LogOut, X, ShieldCheck, Bell } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { confirmLocalSignOut } from '../lib/logout'
 import { supabase } from '../lib/supabase'
@@ -14,6 +14,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [unread, setUnread] = useState(0)
+  const [unreadError, setUnreadError] = useState('')
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -49,12 +50,15 @@ export default function Layout() {
         supabase!.from('app_notifications').select('id').eq('is_read',false),
       ])
       if(!live)return
-      if(!announcements.error&&!reads.error){
-        const announcementRows: AnnouncementSummaryRow[] = announcements.data ?? []
-        const announcementReadRows: AnnouncementReadRow[] = reads.data ?? []
-        const readIds=new Set(announcementReadRows.map(row=>row.announcement_id))
-        setUnread(announcementRows.filter(row=>!readIds.has(row.id)).length+(appNotifications.error?0:(appNotifications.data??[]).length))
+      if(announcements.error||reads.error||appNotifications.error){
+        setUnreadError('Notification count unavailable. Open notifications to retry.')
+        return
       }
+      const announcementRows: AnnouncementSummaryRow[] = announcements.data ?? []
+      const announcementReadRows: AnnouncementReadRow[] = reads.data ?? []
+      const readIds=new Set(announcementReadRows.map(row=>row.announcement_id))
+      setUnread(announcementRows.filter(row=>!readIds.has(row.id)).length+(appNotifications.data??[]).length)
+      setUnreadError('')
     }
     void loadUnread()
     return()=>{live=false}
@@ -92,8 +96,8 @@ export default function Layout() {
       <LogOut size={19} />{logoutBusy ? 'Logging out…' : 'Log out'}
     </button>
   )
-  const stats = p.role === 'volunteer'
-    ? { path: '/attendance', icon: ClipboardCheck, label: 'Attendance' }
+  const stats = p.role === 'volunteer' || p.role === 'vs'
+    ? { path: '/my-activity', icon: Activity, label: 'My activity' }
     : { path: '/analytics', icon: ChartColumn, label: 'Analytics' }
   const tab = (active: boolean) => `grid size-14 place-items-center rounded-full ${active ? 'bg-white text-ink' : 'text-white'}`
 
@@ -113,7 +117,7 @@ export default function Layout() {
             {profileMenuOpen && <div id="profile-menu" role="group" aria-label="Profile and account menu" className="absolute left-0 top-14 w-56 rounded-2xl border border-line bg-white p-2 shadow-xl">
               <p className="truncate px-3 py-2 text-sm font-semibold">{name}</p>
               <Link to="/profile" className="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-lavender/40">My profile</Link>
-              {p.role === 'volunteer' && <Link to="/account-settings" className="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-lavender/40">Account settings</Link>}
+              {(p.role === 'volunteer' || p.role === 'vs') && <Link to="/account-settings" className="block min-h-11 rounded-xl px-3 py-3 text-sm hover:bg-lavender/40">Account settings</Link>}
               <button type="button" onClick={() => void signOut()} disabled={logoutBusy} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-3 text-left text-sm hover:bg-lavender/40 disabled:opacity-50">
                 <LogOut size={17} />{logoutBusy ? 'Logging out…' : 'Log out'}
               </button>
@@ -128,10 +132,11 @@ export default function Layout() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Link to="/notifications" aria-label={`${unread} unread notifications`} className="relative grid size-11 place-items-center rounded-full border border-line/60 bg-white">
+            <Link to="/notifications" aria-label={unreadError || `${unread} unread notifications`} title={unreadError || undefined} className="relative grid size-11 place-items-center rounded-full border border-line/60 bg-white">
               <Bell size={20} strokeWidth={1.8} />
               {unread > 0 && <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-rose px-1 text-xs font-bold">{unread > 99 ? '99+' : unread}</span>}
             </Link>
+            {unreadError && <span role="status" className="sr-only">{unreadError}</span>}
             <button onClick={() => setOpen(true)} aria-label="Search modules" className="grid size-11 place-items-center rounded-full border border-line/60 bg-white">
               <Search size={20} strokeWidth={1.8} />
             </button>

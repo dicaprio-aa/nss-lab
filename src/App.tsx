@@ -21,8 +21,11 @@ import Notifications from './pages/Notifications'
 import RudhirSena from './pages/RudhirSena'
 import VolunteerActivity from './pages/VolunteerActivity'
 import AccountSettings from './pages/AccountSettings'
+import Tasks from './pages/Tasks'
+import Analytics from './pages/Analytics'
+import About from './pages/About'
 
-const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports />, '/events': <Events />, '/attendance': <Attendance />, '/camps': <Camps />, '/notifications': <Notifications />, '/rudhir-sena': <RudhirSena />, '/my-activity': <VolunteerActivity />, '/account-settings': <AccountSettings /> }
+const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports />, '/events': <Events />, '/attendance': <Attendance />, '/camps': <Camps />, '/notifications': <Notifications />, '/rudhir-sena': <RudhirSena />, '/my-activity': <VolunteerActivity />, '/account-settings': <AccountSettings />, '/tasks': <Tasks />, '/analytics': <Analytics />, '/about': <About /> }
 
 const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="mx-auto mt-24 max-w-md p-4"><div className="card"><div className="flex items-center gap-3"><img src="/nss-logo.png" alt="National Service Scheme logo" className="size-12" /><h1 className="text-2xl font-bold">{title}</h1></div><div className="mt-2">{children}</div></div></div>

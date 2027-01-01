@@ -2,14 +2,15 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 const db = new PGlite()
-await db.exec(`create role anon; create role authenticated; create schema auth;
+await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
 create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
+create function auth.role() returns text language sql stable as $$ select nullif(current_setting('test.role', true),'') $$;
 grant usage on schema auth, public to authenticated, anon;
 create schema storage; create table storage.buckets(id text, name text, public boolean, file_size_limit int, allowed_mime_types text[]);
 create table storage.objects(bucket_id text, name text); alter table storage.objects enable row level security;
 create function storage.foldername(n text) returns text[] language sql immutable as $$ select string_to_array(n,'/') $$;`)
-for (const f of ['001_schema.sql', '002_security.sql', '003_entry_and_reports.sql', '004_admin_auth.sql', '005_events_attendance.sql', '006_password_change_gate.sql', '007_security_followups.sql', '008_camps.sql', '009_notifications_announcements.sql', '010_security_hardening.sql', '011_security_profile_protection.sql', '012_mobile_workflows.sql']) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'))
+for (const f of ['001_schema.sql', '002_security.sql', '003_entry_and_reports.sql', '004_admin_auth.sql', '005_events_attendance.sql', '006_password_change_gate.sql', '007_security_followups.sql', '008_camps.sql', '009_notifications_announcements.sql', '010_security_hardening.sql', '011_security_profile_protection.sql', '012_mobile_workflows.sql', '013_profile_phone_login.sql', '014_assigned_tasks.sql']) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'))
 const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const [admin, po, vs, vol, other, pending, U1, U2, V1, V2, E1, E2, donorMismatch, V3] = Array.from({ length: 14 }, (_, i) => id(i + 1))
 for (const u of [admin, po, vs, vol, other, pending, donorMismatch])
@@ -17,7 +18,7 @@ for (const u of [admin, po, vs, vol, other, pending, donorMismatch])
 await db.exec(`update profiles set is_active=true where id<>'${pending}';
 update profiles set role='admin' where id='${admin}'; update profiles set role='po' where id='${po}'; update profiles set role='vs' where id='${vs}';
 update profiles set role='volunteer' where id='${donorMismatch}';
-insert into units(id,unit_number) values ('${U1}','T1'),('${U2}','T2');
+insert into units(id,unit_number) values ('${U1}','250'),('${U2}','540');
 insert into staff_assignments(profile_id,unit_id,position) values ('${po}','${U1}','po'),('${vs}','${U1}','vs');
 insert into volunteers(id,profile_id,unit_id,full_name,admission_number,department,semester) values
  ('${V1}','${vol}','${U1}','Test A','A1','CS',5),('${V2}','${other}','${U2}','Test B','B1','CS',5),
@@ -33,6 +34,33 @@ let fail = 0, total = 0
 const check = (name, ok) => { total++; if (!ok) { fail++; console.log('FAIL', name) } }
 const denied = r => !!r.err || r.n === 0
 const mark = (v, e) => `insert into attendance(event_id,volunteer_id,status) values ('${e}','${v}','present')`
+await db.query(`update profiles set full_name='Synced Volunteer',phone='+1 555 123 4567' where id='${vol}'`)
+const phoneLookup = await db.query(`select id from lookup_profile_by_phone('15551234567')`)
+check('phone lookup normalizes supported formatting', phoneLookup.rows.length === 1 && phoneLookup.rows[0].id === vol)
+check('phone lookup is service-role only',
+  !(await db.query(`select has_function_privilege('authenticated','public.lookup_profile_by_phone(text)','execute')`)).rows[0].has_function_privilege &&
+  (await db.query(`select has_function_privilege('service_role','public.lookup_profile_by_phone(text)','execute')`)).rows[0].has_function_privilege)
+check('phone lookup is denied to authenticated users', denied(await as(vol, `select * from lookup_profile_by_phone('15551234567')`)))
+check('profile name and phone changes sync to linked volunteer',
+  (await db.query(`select full_name,phone from volunteers where profile_id='${vol}'`)).rows[0].full_name === 'Synced Volunteer' &&
+  (await db.query(`select phone from volunteers where profile_id='${vol}'`)).rows[0].phone === '+15551234567')
+await db.query(`update volunteers set full_name='Updated Volunteer',phone='15550001111' where profile_id='${vol}'`)
+check('volunteer record name and phone changes sync to profile',
+  (await db.query(`select full_name,phone from profiles where id='${vol}'`)).rows[0].full_name === 'Updated Volunteer' &&
+  (await db.query(`select phone from profiles where id='${vol}'`)).rows[0].phone === '+15550001111')
+let duplicateVolunteerPhoneRejected = false
+try { await db.query(`update volunteers set phone='+1 555 000 1111' where id='${V2}'`) } catch { duplicateVolunteerPhoneRejected = true }
+check('normalized duplicate volunteer phone numbers are rejected', duplicateVolunteerPhoneRejected)
+let duplicatePhoneRejected = false
+try { await db.query(`update profiles set phone='1 555 000 1111' where id='${pending}'`) } catch { duplicatePhoneRejected = true }
+check('normalized duplicate phone numbers are rejected', duplicatePhoneRejected)
+await db.query(`update profiles set phone='+1 555 000 2222' where id='${pending}'`)
+let crossTablePhoneRejected = false
+try { await db.query(`update volunteers set phone='15550002222' where id='${V2}'`) } catch { crossTablePhoneRejected = true }
+check('phone numbers cannot be duplicated across profiles and volunteers', crossTablePhoneRejected)
+let crossTableEmailRejected = false
+try { await db.query(`update volunteers set email=' ${pending}@test.local ' where id='${V2}'`) } catch { crossTableEmailRejected = true }
+check('volunteer emails are normalized and unique against profiles', crossTableEmailRejected)
 check('signup cannot choose role', (await db.query(`select role from profiles where id='${pending}'`)).rows[0].role === 'volunteer')
 check('inactive sees no units', denied(await as(pending, 'select * from units')))
 check('volunteer cannot self-promote', denied(await as(vol, `update profiles set role='admin' where id='${vol}'`)))
@@ -101,6 +129,11 @@ check('volunteer cannot respond for another volunteer', denied(await as(vol, `in
 check('volunteers cannot see another volunteer response', denied(await as(donorMismatch, `select * from blood_request_responses where request_id='${bloodRequestId}'`)))
 check('unit staff can monitor volunteer response', (await as(po, `select * from blood_request_responses where request_id='${bloodRequestId}'`)).n === 1)
 check('VS edits own unit volunteer', (await as(vs, `update volunteers set team='x' where id='${V1}'`)).n === 1)
+const vsContactUpdate = await as(vs, `update volunteers set full_name='Updated by VS',phone='15559998888' where id='${V1}'`)
+check('VS contact updates sync to linked volunteer profile', vsContactUpdate.n === 1 &&
+  (await db.query(`select full_name,phone from profiles where id='${vol}'`)).rows[0].full_name === 'Updated by VS' &&
+  (await db.query(`select phone from profiles where id='${vol}'`)).rows[0].phone === '+15559998888')
+check('volunteer cannot edit linked profile through volunteer records', denied(await as(vol, `update volunteers set phone='15550002222' where id='${V1}'`)))
 check('admin transfers', (await as(admin, `update volunteers set unit_id='${U1}' where id='${V2}'`)).n === 1)
 check('correction is audited', (await as(po, `update attendance set status='late'`)).n === 1 &&
   (await as(admin, `select * from audit_logs where table_name='attendance'`)).n > 0)
@@ -179,4 +212,31 @@ check('admin archives all-unit announcement', (await as(admin, `update announcem
 check('PO cannot attach another unit to camp', denied(await as(po, `insert into camp_units(camp_id,unit_id) values ('${campId}','${U2}')`)))
 await db.exec(`update volunteers set unit_id='${U2}',status='active' where id='${V2}'`)
 check('PO cannot add another-unit volunteer to camp', denied(await as(po, `insert into camp_volunteers(camp_id,volunteer_id) values ('${campId}','${V2}')`)))
+const taskInsert = await as(po, `insert into tasks(unit_id,assigned_to,title,description) values ('${U1}','${V1}','Unit task','Details') returning id`)
+const taskId = (await db.query(`select id from tasks where title='Unit task'`)).rows[0].id
+check('PO assigns task to a volunteer in assigned unit', taskInsert.n === 1)
+check('volunteer sees only personally assigned tasks', (await as(vol, 'select * from tasks')).n === 1 && denied(await as(donorMismatch, 'select * from tasks')))
+check('volunteer updates own task progress', (await as(vol, `update tasks set status='in_progress' where id='${taskId}'`)).n === 1)
+check('volunteer cannot edit task details', denied(await as(vol, `update tasks set title='Changed task' where id='${taskId}'`)))
+check('volunteer completes own task and completion time is recorded',
+  (await as(vol, `update tasks set status='completed' where id='${taskId}'`)).n === 1 &&
+  (await db.query(`select completed_at from tasks where id='${taskId}'`)).rows[0].completed_at !== null)
+check('volunteer cannot assign tasks', denied(await as(vol, `insert into tasks(unit_id,assigned_to,title) values ('${U1}','${V1}','Not allowed')`)))
+check('staff cannot assign a task across units', denied(await as(po, `insert into tasks(unit_id,assigned_to,title) values ('${U1}','${V2}','Wrong unit')`)))
+check('VS assigns tasks within their unit', (await as(vs, `insert into tasks(unit_id,assigned_to,title) values ('${U1}','${V1}','VS task')`)).n === 1)
+check('VS cannot assign tasks outside their unit', denied(await as(vs, `insert into tasks(unit_id,assigned_to,title) values ('${U2}','${V2}','Wrong unit')`)))
+await db.exec(`set test.role='service_role'; set role service_role`)
+const managedAccountUpdate = await db.query(`select update_managed_account(
+  '${admin}','${other}','Managed VS','managed-vs','+919876543210','vs','${U1}',
+  'Computer Science',5,'Volunteer Secretary',true,'${V2}','B1',null
+)`)
+await db.exec('reset role; reset test.role')
+check('managed account update atomically syncs profile, volunteer and assignment',
+  !managedAccountUpdate.err &&
+  (await db.query(`select role,unit_id,full_name from profiles where id='${other}'`)).rows[0].role === 'vs' &&
+  (await db.query(`select profile_id,unit_id,full_name from volunteers where id='${V2}'`)).rows[0].profile_id === other &&
+  (await db.query(`select position,unit_id from staff_assignments where profile_id='${other}'`)).rows.some(row => row.position === 'vs' && row.unit_id === U1))
+check('managed account RPC is unavailable to authenticated clients',
+  !(await db.query(`select has_function_privilege('authenticated','public.update_managed_account(uuid,uuid,text,text,text,text,uuid,text,integer,text,boolean,uuid,text,text)','execute')`)).rows[0].has_function_privilege &&
+  (await db.query(`select has_function_privilege('service_role','public.update_managed_account(uuid,uuid,text,text,text,text,uuid,text,integer,text,boolean,uuid,text,text)','execute')`)).rows[0].has_function_privilege)
 console.log(`${total - fail}/${total} security checks passed`); process.exit(fail ? 1 : 0)

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth, type Role } from '../lib/auth'
 
 type Unit = { id: string; unit_number: string }
-type Volunteer = { id: string; full_name: string; admission_number: string; unit_id: string; status: string }
+type Volunteer = { id: string; profile_id: string | null; full_name: string; admission_number: string; unit_id: string; status: string }
 type Camp = {
   id: string; name: string; venue: string; starts_on: string; ends_on: string; description: string | null;
   completion_report: string | null; coordinator_name: string | null; daily_activity_hours: number; status: string; media_paths: string[];
@@ -36,7 +36,7 @@ export default function Camps() {
     setLoading(true); setError('')
     const [u, v, c] = await Promise.all([
       supabase!.from('units').select('id,unit_number').order('unit_number'),
-      supabase!.from('volunteers').select('id,full_name,admission_number,unit_id,status').order('full_name'),
+      supabase!.from('volunteers').select('id,profile_id,full_name,admission_number,unit_id,status').order('full_name'),
       supabase!.from('camps').select('*,camp_units(unit_id),camp_volunteers(volunteer_id)').order('starts_on', { ascending: false }),
     ])
     if (u.error || v.error || c.error) setError(u.error?.message ?? v.error?.message ?? c.error?.message ?? 'Could not load camps')
@@ -197,7 +197,7 @@ export default function Camps() {
         <div className="p-4"><h2 className="text-xl font-bold">Daily attendance</h2><p className="text-muted">Units: {campUnits.map(id=>units.find(u=>u.id===id)?.unit_number).filter(Boolean).join(', ') || 'None'} · Total credited: {total.toFixed(2)} hours</p></div>
         <table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-lavender/60"><tr>{['Volunteer','Admission','Status','Credited'].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody>{campVolunteers.map(v=>{
           const mark=dayMarks.find(m=>m.volunteer_id===v.id)
-          return <tr key={v.id} className="border-t border-line/70"><td className="px-4 py-3 font-bold">{v.full_name}</td><td className="px-4 py-3">{v.admission_number}</td><td className="px-4 py-3">{canManage?<select aria-label={`Camp attendance for ${v.full_name}`} value={mark?.status??''} disabled={busy||v.status!=='active'} onChange={e=>void setAttendance(v.id,e.target.value)} className="input max-w-44 py-2"><option value="" disabled>Select status</option>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>:mark?statusLabel(mark.status):'Not marked'}</td><td className="px-4 py-3 font-semibold">{Number(mark?.activity_hours??0).toFixed(2)}</td></tr>
+          return <tr key={v.id} className="border-t border-line/70"><td className="px-4 py-3 font-bold">{v.full_name}</td><td className="px-4 py-3">{v.admission_number}</td><td className="px-4 py-3">{canManage && !(profile!.role === 'vs' && v.profile_id === profile!.id)?<select aria-label={`Camp attendance for ${v.full_name}`} value={mark?.status??''} disabled={busy||v.status!=='active'} onChange={e=>void setAttendance(v.id,e.target.value)} className="input max-w-44 py-2"><option value="" disabled>Select status</option>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>:mark?statusLabel(mark.status):'Not marked'}</td><td className="px-4 py-3 font-semibold">{Number(mark?.activity_hours??0).toFixed(2)}</td></tr>
         })}</tbody></table>
       </div>}
       {canManage&&signed.map(x=><button key={x.path} type="button" disabled={busy} onClick={()=>void removeMedia(x.path)} className="self-start rounded-full bg-lilac px-3 py-1 text-sm">Remove {x.path.split('/').pop()}</button>)}

@@ -3,19 +3,20 @@ import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { roleLabel } from '../lib/nav'
 import { getFunctionError } from '../lib/functionError'
+import { normalizePhone } from '../lib/phone'
 
 const bloodGroups = ['A+','A-','B+','B-','AB+','AB-','O+','O-']
 
 export default function ProfilePage() {
   const { profile, reload } = useAuth()
-  const [msg, setMsg] = useState('')
-  const [unit, setUnit] = useState('Unassigned')
-  const [bloodGroup, setBloodGroup] = useState('')
-  const [loadingBloodGroup, setLoadingBloodGroup] = useState(profile!.role === 'volunteer')
   const p = profile!
+  const [msg, setMsg] = useState('')
+  const [unit, setUnit] = useState(p.role === 'admin' ? 'All units' : 'Unassigned')
+  const [bloodGroup, setBloodGroup] = useState('')
+  const [loadingBloodGroup, setLoadingBloodGroup] = useState(p.role === 'volunteer' || p.role === 'vs')
   useEffect(() => { if (p.unit_id) void supabase!.from('units').select('unit_number').eq('id', p.unit_id).single().then(({ data }) => { if (data) setUnit(data.unit_number) }) }, [p.unit_id])
   useEffect(() => {
-    if (p.role !== 'volunteer') return
+    if (p.role !== 'volunteer' && p.role !== 'vs') return
     let live = true
     void supabase!.from('volunteers').select('blood_group').eq('profile_id', p.id).maybeSingle().then(({ data, error }) => {
       if (!live) return
@@ -30,9 +31,23 @@ export default function ProfilePage() {
     if (loadingBloodGroup) { setMsg('Wait for your blood group to finish loading before saving.'); return }
     const f = new FormData(e.currentTarget)
     const email = String(f.get('email')).trim()
-    const { error } = await supabase!.from('profiles').update({ full_name: String(f.get('name')).trim(), phone: String(f.get('phone')).trim() || null }).eq('id', p.id)
+    const phoneInput = String(f.get('phone') ?? '').trim()
+    const phone = phoneInput ? normalizePhone(phoneInput) : null
+    if (phoneInput && !phone) {
+      setMsg('Enter a 10-digit Indian mobile number, its 0/91/+91 form, or an explicit international number.')
+      return
+    }
+    const updates: { full_name: string; phone: string | null; department?: string; designation?: string | null } = {
+      full_name: String(f.get('name')).trim(),
+      phone,
+    }
+    if (p.role === 'admin') {
+      updates.department = String(f.get('department') ?? '').trim()
+      updates.designation = String(f.get('designation') ?? '').trim() || null
+    }
+    const { error } = await supabase!.from('profiles').update(updates).eq('id', p.id)
     let bloodGroupMessage = ''
-    if (!error && p.role === 'volunteer') {
+    if (!error && (p.role === 'volunteer' || p.role === 'vs')) {
       const result = await supabase!.rpc('set_my_blood_group', { group_value: String(f.get('blood_group') ?? '') || null })
       if (result.error) bloodGroupMessage = ` Blood group was not saved: ${result.error.message}`
       else setBloodGroup(String(f.get('blood_group') ?? ''))
@@ -62,11 +77,20 @@ export default function ProfilePage() {
   return <div className="flex flex-col gap-4">
     <form onSubmit={save} className="card flex max-w-lg flex-col gap-3">
       <h1 className="text-2xl font-bold">My profile</h1>
-      <p className="text-muted">{roleLabel[p.role]} · NSS Unit {unit}</p>
+      <p className="text-muted">{roleLabel[p.role]} · {unit === 'All units' ? unit : `NSS Unit ${unit}`}</p>
+      <label className="font-semibold">Role<input value={roleLabel[p.role]} readOnly className="input mt-1 font-normal" /><span className="mt-1 block text-xs font-normal text-muted">Roles are assigned by an authorized NSS administrator and cannot be changed here.</span></label>
+      <label className="font-semibold">Unit number<input value={unit} readOnly className="input mt-1 font-normal" /><span className="mt-1 block text-xs font-normal text-muted">Unit assignments are managed by an authorized NSS administrator.</span></label>
       <label className="font-semibold">Full name<input name="name" required maxLength={100} defaultValue={p.full_name} className="input mt-1 font-normal" /></label>
-      <label className="font-semibold">Email<input name="email" type="email" defaultValue={p.email ?? ''} className="input mt-1 font-normal" /><span className="mt-1 block text-xs font-normal text-muted">Changing email requires verification through Supabase.</span></label>
-      <label className="font-semibold">Phone<input name="phone" pattern="[0-9+ \-]{7,15}" defaultValue={p.phone ?? ''} className="input mt-1 font-normal" /></label>
-      {p.role === 'volunteer' && <label className="font-semibold">Blood group<select name="blood_group" value={bloodGroup} disabled={loadingBloodGroup} onChange={e => setBloodGroup(e.target.value)} className="input mt-1 font-normal">
+      <label className="font-semibold">Email<input name="email" type="email" required defaultValue={p.email ?? ''} className="input mt-1 font-normal" /><span className="mt-1 block text-xs font-normal text-muted">Changing email requires verification through Supabase.</span></label>
+      <label className="font-semibold">Phone<input name="phone" pattern="[+0-9(). -]{7,20}" defaultValue={p.phone ?? ''} className="input mt-1 font-normal" /></label>
+      {p.role === 'admin' ? <>
+        <label className="font-semibold">Department<input name="department" maxLength={120} defaultValue={p.department ?? ''} className="input mt-1 font-normal" /></label>
+        <label className="font-semibold">Designation<input name="designation" maxLength={120} defaultValue={p.designation ?? ''} className="input mt-1 font-normal" /></label>
+      </> : <>
+        <label className="font-semibold">Department<input value={p.department ?? 'Not set'} readOnly className="input mt-1 font-normal" /></label>
+        {p.designation && <label className="font-semibold">Designation<input value={p.designation} readOnly className="input mt-1 font-normal" /></label>}
+      </>}
+      {(p.role === 'volunteer' || p.role === 'vs') && <label className="font-semibold">Blood group<select name="blood_group" value={bloodGroup} disabled={loadingBloodGroup} onChange={e => setBloodGroup(e.target.value)} className="input mt-1 font-normal">
         <option value="">Not provided</option>{bloodGroups.map(group => <option key={group}>{group}</option>)}</select><span className="mt-1 block text-xs font-normal text-muted">Used to match you with blood requests. Only you and authorized NSS staff can see it.</span></label>}
       <button className="btn">Save changes</button>
       {msg && <p role="status" className="font-semibold">{msg}</p>}
