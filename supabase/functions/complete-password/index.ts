@@ -49,8 +49,12 @@ Deno.serve(async (req) => {
       console.log(JSON.stringify({ function: 'complete-password', stage: 'authorization', outcome: 'missing_token' }))
       return json(req, { error: 'Authentication required' }, 401)
     }
-    const { current_password, new_password } = await req.json()
-    if (typeof current_password !== 'string' || typeof new_password !== 'string' || new_password.length < 12 || !/[A-Za-z]/.test(new_password) || !/[0-9]/.test(new_password)) return json(req, { error: 'A valid current password and a 12-character password with a letter and number are required.' }, 400)
+    const body = await req.json()
+    const { current_password, new_password, confirm_password } = body
+    if (typeof current_password !== 'string' || typeof new_password !== 'string' || typeof confirm_password !== 'string' || new_password !== confirm_password ||
+      new_password.length < 12 || !/[A-Z]/.test(new_password) || !/[a-z]/.test(new_password) || !/[0-9]/.test(new_password) || !/[^A-Za-z0-9]/.test(new_password)) {
+      return json(req, { error: 'Confirm your password and use at least 12 characters with uppercase, lowercase, a number and a symbol.' }, 400)
+    }
     const admin = createClient(url, service, { auth: { persistSession: false } })
     const { data: userData } = await admin.auth.getUser(token)
     if (!userData.user?.email) {
@@ -69,13 +73,30 @@ Deno.serve(async (req) => {
     const { data: changed, error: changedError } = await verifier.auth.signInWithPassword({ email: userData.user.email, password: new_password })
     if (changedError || changed.user?.id !== userData.user.id) {
       console.log(JSON.stringify({ function: 'complete-password', stage: 'new_password', outcome: 'rejected' }))
+      const { error: rollbackError } = await admin.auth.admin.updateUserById(userData.user.id, { password: current_password })
+      if (rollbackError) {
+        console.error(JSON.stringify({ function: 'complete-password', stage: 'password_rollback', outcome: 'failed' }))
+        return json(req, { error: 'Password update could not be verified. Try the new password or contact an administrator.' }, 500)
+      }
       return json(req, { error: 'New password was not accepted by Supabase Auth.' }, 400)
     }
     const { error } = await admin.from('profiles').update({ must_change_password: false, password_changed_at: new Date().toISOString() }).eq('id', userData.user.id)
     if (error) {
       console.log(JSON.stringify({ function: 'complete-password', stage: 'profile_update', outcome: 'failed' }))
+      const { error: rollbackError } = await admin.auth.admin.updateUserById(userData.user.id, { password: current_password })
+      if (rollbackError) {
+        console.error(JSON.stringify({ function: 'complete-password', stage: 'password_rollback', outcome: 'failed' }))
+        return json(req, { error: 'Password changed but the account gate could not be updated. Contact an administrator.' }, 500)
+      }
       return json(req, { error: error.message }, 400)
     }
+    const { error: auditError } = await admin.from('audit_logs').insert({
+      actor: userData.user.id,
+      action: 'CREDENTIAL_PASSWORD_CHANGE',
+      table_name: 'profiles',
+      new_data: { target_user_id: userData.user.id, password_changed_at: new Date().toISOString() },
+    })
+    if (auditError) console.error(JSON.stringify({ function: 'complete-password', stage: 'credential_audit', outcome: 'failed' }))
     console.log(JSON.stringify({ function: 'complete-password', stage: 'password_change', outcome: 'success' }))
     return json(req, { ok: true })
   } catch {

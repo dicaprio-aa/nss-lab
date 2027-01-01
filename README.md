@@ -72,9 +72,12 @@ Deploy these Edge Functions from the project root after linking the existing Sup
 supabase functions deploy account-auth --no-verify-jwt
 supabase functions deploy admin-users
 supabase functions deploy complete-password
+supabase functions deploy account-settings
 ```
 
-`account-auth` is intentionally callable before sign-in. It resolves an assigned username or full name, checks the account is active, and verifies the password through Supabase Auth. The other functions require a valid caller JWT. `admin-users` independently checks the caller's active Admin profile before creating, editing, or resetting accounts. `complete-password` verifies the current password before changing it and clears the first-login flag only after verifying the new password.
+`account-auth` is intentionally callable before sign-in. It resolves an assigned username or full name, checks the account is active, and verifies the password through Supabase Auth. The other functions require a valid caller JWT. `admin-users` independently checks the caller's active Admin profile before creating, editing, or resetting accounts. New volunteer logins are linked to an existing unlinked volunteer record by email or create a volunteer record, and initial/reset passwords force a change at next sign-in. `account-settings` permits active volunteers to change only their own username; the case-insensitive unique index is the final duplicate check. `complete-password` verifies the current password and confirmation before changing it and clears the first-login flag only after Supabase Auth accepts the new password.
+
+Admin-created and reset passwords require at least 12 characters with uppercase and lowercase letters, a number, and a symbol. They are sent to Supabase Auth only; NSS LAB does not persist, display, or log passwords. Username and password credential events are audited without password values. Volunteers can manage their username and change their password from **Account Settings**; password changes require the current password.
 
 Keep the Supabase `service_role` key exclusively in Edge Function secrets. The functions receive `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from the Supabase project environment. Do not add the service key to `.env.local`, Vite variables, or Git. The frontend continues to use only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 
@@ -91,3 +94,5 @@ The RLS test script now applies migration 004 too. It checks the existing access
 The forward-only `012_mobile_workflows.sql` migration adds volunteer blood groups, matching Rudhira Sena requests and responses, app notifications, event-specific report permission requests, and the report submission/review lifecycle. It extends the existing schema; it does not replace or reset earlier migrations. The security test script applies it only to an in-memory local database.
 
 Migration 012 and the updated `account-auth` Edge Function have not been applied or deployed to Supabase. Review and test them in an approved staging environment, then apply migration 012 once after migration 011 and deploy the updated function before enabling these screens against a live project. Do not rerun migrations already applied to an existing project.
+
+The volunteer credential management changes also require the existing migration 012 schema because volunteer creation uses its `blood_group` column. Do not deploy the updated `admin-users`, `account-settings`, or `complete-password` functions until the project has been reviewed and tested in staging with the required migrations. The repository's security tests validate local RLS constraints and function contracts; they do not create real Supabase Auth users or verify live Edge Function behavior.

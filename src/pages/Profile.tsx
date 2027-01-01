@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { roleLabel } from '../lib/nav'
+import { getFunctionError } from '../lib/functionError'
 
 const bloodGroups = ['A+','A-','B+','B-','AB+','AB-','O+','O-']
 
@@ -49,12 +50,13 @@ export default function ProfilePage() {
     const form = e.currentTarget
     const data = new FormData(form)
     const current = String(data.get('current') ?? ''), next = String(data.get('next') ?? '')
-    if (next.length < 12 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) { setMsg('Use at least 12 characters, including a letter and a number.'); return }
+    if (next.length < 12 || !/[A-Z]/.test(next) || !/[a-z]/.test(next) || !/[0-9]/.test(next) || !/[^A-Za-z0-9]/.test(next)) { setMsg('Use at least 12 characters with uppercase, lowercase, a number and a symbol.'); return }
     if (next !== String(data.get('confirm') ?? '')) { setMsg('The new passwords do not match.'); return }
-    const verified = await supabase!.auth.signInWithPassword({ email: p.email ?? '', password: current })
-    if (verified.error) { setMsg('Current password is incorrect.'); return }
-    const result = await supabase!.auth.updateUser({ password: next })
-    setMsg(result.error ? `Password not changed: ${result.error.message}` : 'Password updated successfully.')
+    const confirm = String(data.get('confirm') ?? '')
+    const result = await supabase!.functions.invoke('complete-password', { body: { current_password: current, new_password: next, confirm_password: confirm } })
+    if (result.error || result.data?.error) { setMsg(await getFunctionError(result.error, result.data)); return }
+    await reload()
+    setMsg('Password updated successfully.')
     form.reset()
   }
   return <div className="flex flex-col gap-4">
@@ -72,7 +74,7 @@ export default function ProfilePage() {
     <form onSubmit={changePassword} className="card flex max-w-lg flex-col gap-3">
       <h2 className="text-xl font-bold">Change password</h2>
       <label className="font-semibold">Current password<input name="current" type="password" required autoComplete="current-password" className="input mt-1 font-normal" /></label>
-      <label className="font-semibold">New password<input name="next" type="password" minLength={12} required autoComplete="new-password" className="input mt-1 font-normal" /></label>
+      <label className="font-semibold">New password<input name="next" type="password" minLength={12} required autoComplete="new-password" className="input mt-1 font-normal" /><span className="mt-1 block text-xs font-normal text-muted">At least 12 characters with uppercase, lowercase, a number and a symbol.</span></label>
       <label className="font-semibold">Confirm new password<input name="confirm" type="password" minLength={12} required autoComplete="new-password" className="input mt-1 font-normal" /></label>
       <button className="btn">Update password</button>
     </form>
