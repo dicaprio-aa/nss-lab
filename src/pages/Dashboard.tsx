@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Link } from 'react-router-dom'
 import { Bell } from 'lucide-react'
+import { roleLabel } from '../lib/nav'
 
 type Ev = { id: string; title: string; venue: string | null; starts_at: string; status: string }
 type Data = { stats: [string, number][]; events: Ev[]; attendance: { name: string; value: number }[] }
@@ -26,12 +27,13 @@ async function load(volunteer: boolean, uid: string): Promise<Data> {
     mine = data?.id ?? ''
   }
   const statuses = ['present', 'late', 'on_duty', 'absent']
-  const [stats, ev, att] = await Promise.all([
+  const [stats, ev, att, hours] = await Promise.all([
     Promise.all(volunteer
-      ? [count('Total events', 'events'), count('Upcoming events', 'events', 'status', 'upcoming'), count('Completed events', 'events', 'status', 'completed')]
+      ? [count('Total events', 'events'), count('Upcoming events', 'events', 'status', 'upcoming'), count('Completed events', 'events', 'status', 'completed'),
+         count('My permission requests', 'report_permission_requests', 'status', 'pending'), count('My reports to review', 'reports', 'status', 'pending'), count('Open blood requests', 'blood_requests', 'status', 'open')]
       : [count('Total volunteers', 'volunteers'), count('Active volunteers', 'volunteers', 'status', 'active'), count('NSS units', 'units'),
          count('Total events', 'events'), count('Upcoming events', 'events', 'status', 'upcoming'), count('Completed events', 'events', 'status', 'completed'),
-         count('Pending report requests', 'report_permission_requests', 'status', 'pending')]),
+         count('Pending permissions', 'report_permission_requests', 'status', 'pending'), count('Reports to review', 'reports', 'status', 'pending'), count('Open blood requests', 'blood_requests', 'status', 'open')]),
     db.from('events').select('id,title,venue,starts_at,status')
       .gte('starts_at', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).order('starts_at').limit(50),
     volunteer && !mine ? Promise.resolve([] as [string, number][])
@@ -42,8 +44,13 @@ async function load(volunteer: boolean, uid: string): Promise<Data> {
           if (error) throw error
           return [s, count ?? 0] as [string, number]
         })),
+    volunteer && mine
+      ? db.from('attendance').select('activity_hours').eq('volunteer_id', mine)
+      : Promise.resolve({ data: [] as { activity_hours: number }[], error: null }),
   ])
   if (ev.error) throw ev.error
+  if (hours.error) throw hours.error
+  if (volunteer) stats.push(['My activity hours', Number((hours.data ?? []).reduce((sum, row) => sum + Number(row.activity_hours), 0).toFixed(2))])
   return { stats, events: ev.data, attendance: att.map(([s, value]) => ({ name: s.replace('_', ' '), value })) }
 }
 
@@ -136,6 +143,10 @@ export default function Dashboard() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-2"><h1 className="text-2xl font-bold">{roleLabel[profile!.role]} dashboard</h1><div className="flex flex-wrap gap-2">
+          <Link to={volunteer ? '/my-activity' : '/reports'} className="btn">{volunteer ? 'My activity' : 'Reports'}</Link>
+          <Link to="/rudhir-sena" className="btn">Rudhira Sena</Link>
+        </div></div>
         <div className="grid grid-cols-2 gap-2">
           {data.stats.map(([label, n], i) => (
             <div key={label} className={`tile ${tones[i % tones.length]}`}>

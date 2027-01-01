@@ -15,14 +15,15 @@ export default function Layout() {
   useEffect(() => {
     let live=true
     async function loadUnread(){
-      const [announcements,reads]=await Promise.all([
+      const [announcements,reads,appNotifications]=await Promise.all([
         supabase!.from('announcements').select('id').is('archived_at',null).lte('published_at',new Date().toISOString()),
         supabase!.from('announcement_reads').select('announcement_id'),
+        supabase!.from('app_notifications').select('id').eq('is_read',false),
       ])
       if(!live)return
       if(!announcements.error&&!reads.error){
         const readIds=new Set((reads.data??[]).map(r=>r.announcement_id))
-        setUnread((announcements.data??[]).filter(a=>!readIds.has(a.id)).length)
+        setUnread((announcements.data??[]).filter(a=>!readIds.has(a.id)).length+(appNotifications.error?0:(appNotifications.data??[]).length))
       }
     }
     void loadUnread()

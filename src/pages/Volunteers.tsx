@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useLoad, must } from '../lib/useLoad'
 import Field from '../components/Field'
 
-type Vol = { id?: string; unit_id: string; full_name: string; admission_number: string; nss_id: string | null; department: string; semester: number;
+type Vol = { id?: string; unit_id: string; full_name: string; admission_number: string; nss_id: string | null; department: string; semester: number; blood_group: string | null;
   email: string | null; phone: string | null; team: string | null; joined_on: string; status: string; volunteer_designations?: { designation_id: string; level: string }[] }
 
 export default function Volunteers() {
@@ -38,7 +38,7 @@ export default function Volunteers() {
     const f = new FormData(e.currentTarget)
     const text = (k: string) => String(f.get(k) ?? '').trim()
     const row = { unit_id: current?.unit_id ?? text('unit_id'), full_name: text('full_name'), admission_number: text('admission_number'), nss_id: text('nss_id') || null,
-      department: text('department'), semester: Number(text('semester')), email: text('email') || null, phone: text('phone') || null,
+      department: text('department'), semester: Number(text('semester')), blood_group: text('blood_group') || null, email: text('email') || null, phone: text('phone') || null,
       team: text('team') || null, joined_on: text('joined_on'), status: text('status') }
     const table = supabase!.from('volunteers')
     const res = current ? await table.update(row).eq('id', current.id!).select('id').single() : await table.insert(row).select('id').single()
@@ -78,6 +78,8 @@ export default function Volunteers() {
           <Field label="NSS ID" name="nss_id" defaultValue={current?.nss_id ?? ''} />
           <Field label="Department" name="department" required defaultValue={current?.department} />
           <Field label="Semester" name="semester" type="number" min={1} max={10} required defaultValue={current?.semester} />
+          <label className="font-semibold">Blood group<select name="blood_group" defaultValue={current?.blood_group ?? ''} className="input mt-1 font-normal">
+            <option value="">Not provided</option>{['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(group => <option key={group}>{group}</option>)}</select></label>
           <Field label="Email (used for their login)" name="email" type="email" defaultValue={current?.email ?? ''} />
           <Field label="Phone" name="phone" pattern="[0-9+ \-]{7,15}" defaultValue={current?.phone ?? ''} />
           <Field label="Team" name="team" defaultValue={current?.team ?? ''} />
@@ -97,7 +99,7 @@ export default function Volunteers() {
       {shown.length === 0 && <div className="card text-muted">No volunteers to show.</div>}
       {shown.map(v => (
         <button key={v.id} onClick={() => { setEditing(v); setMsg('') }} className="card flex items-center justify-between gap-3 text-left">
-          <div><div className="text-lg font-bold">{v.full_name}</div><div className="text-muted">{v.admission_number} · {v.department} · S{v.semester} · Unit {unitNo(v.unit_id)}</div></div>
+          <div><div className="text-lg font-bold">{v.full_name}</div><div className="text-muted">{v.admission_number} · {v.department} · S{v.semester} · {v.blood_group ?? 'Blood group not set'} · Unit {unitNo(v.unit_id)}</div></div>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold capitalize ${v.status === 'active' ? 'bg-sky' : 'bg-line'}`}>{v.status}</span>
         </button>
       ))}

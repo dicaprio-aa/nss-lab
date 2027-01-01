@@ -8,7 +8,7 @@ const helper = readFileSync('src/lib/functionError.ts', 'utf8')
 
 assert.match(login, /getFunctionError\(error, data\)/)
 assert.match(login, /functions\.invoke\('account-auth'/)
-assert.match(login, /body: \{ action: 'sign-in', identifier: String\(f\.get\('identifier'\)\)\.trim\(\), password: String\(f\.get\('password'\)\) \}/)
+assert.match(login, /body: \{ action: 'sign-in', login_type: loginType, identifier: String\(f\.get\('identifier'\)\)\.trim\(\), password: String\(f\.get\('password'\)\) \}/)
 assert.match(admin, /getFunctionError\(error, data\)/)
 assert.match(password, /getFunctionError\(completed\.error, completed\.data\)/)
 assert.match(helper, /Edge Function returned a non-2xx status code/)
@@ -28,6 +28,8 @@ for (const file of [
 
 const accountAuth = readFileSync('supabase/functions/account-auth/index.ts', 'utf8')
 assert.match(accountAuth, /body\.action !== 'sign-in'/)
+assert.match(accountAuth, /!?\['admin','volunteer'\]\.includes\(String\(body\.login_type\)\)/)
+assert.match(accountAuth, /rows\[0\]\.role !== 'volunteer'/)
 assert.match(accountAuth, /typeof body\.identifier !== 'string'/)
 assert.match(accountAuth, /typeof body\.password !== 'string'/)
 assert.match(accountAuth, /payload_parse/)

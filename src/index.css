@@ -11,7 +11,40 @@
   --color-sky: #A9CBFF;
   --color-rose: #FFA1FD;
 }
-body { @apply bg-canvas font-sans text-ink antialiased; }
+html, body, #root { min-height: 100%; }
+body {
+  @apply bg-canvas font-sans text-ink antialiased;
+  min-height: 100dvh;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  overscroll-behavior-y: none;
+}
+
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: #F5F5F5;
+  transition: opacity 180ms ease;
+}
+#loading-screen img {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  animation: nss-pulse 1.2s ease-in-out infinite;
+}
+#loading-screen.ready {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes nss-pulse {
+  50% { transform: scale(0.94); }
+}
 @layer components {
   .card { @apply rounded-3xl bg-white p-5; }
   .tile { @apply rounded-3xl p-5; }

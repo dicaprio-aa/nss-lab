@@ -6,12 +6,12 @@ import { downloadCsv } from '../lib/export'
 import Field from '../components/Field'
 
 type Unit = { id: string; unit_number: string }
-type EventRow = { id: string; unit_id: string | null; title: string; description: string | null; venue: string | null; starts_at: string; ends_at: string | null; status: string; coordinator_name: string | null; actual_details: string | null; total_participants: number | null; activity_hours: number; media_paths: string[] }
+type EventRow = { id: string; unit_id: string | null; title: string; description: string | null; venue: string | null; starts_at: string; ends_at: string | null; status: string; coordinator_name: string | null; actual_details: string | null; total_participants: number | null; activity_hours: number; media_paths: string[]; report_submission_enabled: boolean }
 type Attendee = { status: string; activity_hours: number; volunteers: { full_name: string; admission_number: string } | null }
 const editable: Role[] = ['admin','po','apo','vs']
 const localDateTime = (value?: string | null) => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set'
-const blank = (unit = '') => ({ title: '', unit_id: unit, venue: '', starts_at: '', ends_at: '', coordinator_name: '', description: '', actual_details: '', total_participants: '', activity_hours: '0', status: 'upcoming' })
+const blank = (unit = '') => ({ title: '', unit_id: unit, venue: '', starts_at: '', ends_at: '', coordinator_name: '', description: '', actual_details: '', total_participants: '', activity_hours: '0', status: 'upcoming', report_submission_enabled: false })
 
 export default function Events() {
   const { profile } = useAuth()
@@ -35,7 +35,7 @@ export default function Events() {
     setLoading(true); setError('')
     const [u, ev] = await Promise.all([
       supabase!.from('units').select('id,unit_number').order('unit_number'),
-      supabase!.from('events').select('id,unit_id,title,description,venue,starts_at,ends_at,status,coordinator_name,actual_details,total_participants,activity_hours,media_paths').order('starts_at', { ascending: false }),
+      supabase!.from('events').select('id,unit_id,title,description,venue,starts_at,ends_at,status,coordinator_name,actual_details,total_participants,activity_hours,media_paths,report_submission_enabled').order('starts_at', { ascending: false }),
     ])
     if (u.error || ev.error) setError(u.error?.message ?? ev.error?.message ?? 'Could not load events')
     else {
@@ -75,7 +75,7 @@ export default function Events() {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const get = (key: string) => String(f.get(key) ?? '').trim()
-    const row = { title: get('title'), unit_id: get('unit_id'), venue: get('venue'), starts_at: new Date(get('starts_at')).toISOString(), ends_at: new Date(get('ends_at')).toISOString(), coordinator_name: get('coordinator_name'), description: get('description'), actual_details: get('actual_details'), total_participants: get('total_participants') ? Number(get('total_participants')) : null, activity_hours: Number(get('activity_hours') || 0), status: get('status') }
+    const row = { title: get('title'), unit_id: get('unit_id'), venue: get('venue'), starts_at: new Date(get('starts_at')).toISOString(), ends_at: new Date(get('ends_at')).toISOString(), coordinator_name: get('coordinator_name'), description: get('description'), actual_details: get('actual_details'), total_participants: get('total_participants') ? Number(get('total_participants')) : null, activity_hours: Number(get('activity_hours') || 0), status: get('status'), report_submission_enabled: f.get('report_submission_enabled') === 'on' }
     setBusy(true); setMessage('')
     const result = editing?.id
       ? await supabase!.from('events').update(row).eq('id', editing.id).select('id').single()
@@ -127,7 +127,7 @@ export default function Events() {
 
   function edit(event: EventRow) {
     setViewing(undefined)
-    setEditing({ id: event.id, title: event.title, unit_id: event.unit_id ?? '', venue: event.venue ?? '', starts_at: localDateTime(event.starts_at), ends_at: localDateTime(event.ends_at), coordinator_name: event.coordinator_name ?? '', description: event.description ?? '', actual_details: event.actual_details ?? '', total_participants: event.total_participants === null ? '' : String(event.total_participants), activity_hours: String(event.activity_hours), status: event.status })
+    setEditing({ id: event.id, title: event.title, unit_id: event.unit_id ?? '', venue: event.venue ?? '', starts_at: localDateTime(event.starts_at), ends_at: localDateTime(event.ends_at), coordinator_name: event.coordinator_name ?? '', description: event.description ?? '', actual_details: event.actual_details ?? '', total_participants: event.total_participants === null ? '' : String(event.total_participants), activity_hours: String(event.activity_hours), status: event.status, report_submission_enabled: event.report_submission_enabled })
     setMessage('')
   }
 
@@ -151,6 +151,7 @@ export default function Events() {
           <tr className="short"><td>Date and time</td><td colSpan={3}>{dateLabel(viewing.starts_at)} – {dateLabel(viewing.ends_at)}</td></tr>
           <tr className="short"><td>Venue</td><td colSpan={3}>{viewing.venue || '—'}</td></tr>
           <tr className="short"><td>Status</td><td>{viewing.status}</td><td>Participants</td><td>{viewing.total_participants ?? attendance.length}</td></tr>
+          <tr className="short"><td>Volunteer reports</td><td colSpan={3}>{viewing.report_submission_enabled ? 'Permission requests enabled' : 'Permission requests disabled'}</td></tr>
           <tr className="short"><td>Activity hours</td><td>{Number(viewing.activity_hours).toFixed(2)} per eligible volunteer</td><td>Total credited hours</td><td>{attendance.reduce((sum,a)=>sum+Number(a.activity_hours),0).toFixed(2)}</td></tr>
           <tr className="short"><td>Attendance</td><td colSpan={3}>Present {counts.present}, Late {counts.late}, On Duty {counts.on_duty}, Absent {counts.absent}</td></tr>
           <tr className="tall"><td>Event details</td><td colSpan={3} className="text">{viewing.actual_details || viewing.description || 'Details have not been added.'}</td></tr>
@@ -165,7 +166,7 @@ export default function Events() {
   return <section className="flex flex-col gap-4">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold uppercase tracking-wider text-muted">NSS activities</p><h1 className="text-3xl font-bold">Events</h1><p className="mt-1 text-muted">Plan events, record outcomes, add media and generate reports.</p></div>{canManage && <button className="btn" onClick={() => { setEditing(blank(profile!.unit_id ?? units[0]?.id)); setMessage('') }}>Create event</button>}</div>
     {message && <p role="status" className="rounded-xl bg-lilac p-3 font-semibold">{message}</p>}
-    {editing && <form onSubmit={save} className="card grid gap-3 sm:grid-cols-2">
+    {editing && <form key={editing.id ?? 'new-event'} onSubmit={save} className="card grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2"><h2 className="text-xl font-bold">{editing.id ? 'Event details' : 'New event'}</h2><p className="text-sm text-muted">Set the scheduled details first. After the event, record actual details, participants and hours.</p></div>
       <Field label="Event title" name="title" required maxLength={160} defaultValue={editing.title} />
       <label className="font-semibold">NSS unit<select name="unit_id" required defaultValue={editing.unit_id} className="input mt-1 font-normal">{units.map(u => <option value={u.id} key={u.id}>Unit {u.unit_number}</option>)}</select></label>
@@ -174,6 +175,7 @@ export default function Events() {
       <Field label="Venue" name="venue" required maxLength={200} defaultValue={editing.venue} />
       <Field label="Coordinator" name="coordinator_name" required maxLength={120} defaultValue={editing.coordinator_name} />
       <label className="font-semibold sm:col-span-2">Planned description<textarea name="description" rows={3} defaultValue={editing.description} className="input mt-1 font-normal" /></label>
+      <label className="flex items-center gap-2 font-semibold sm:col-span-2"><input type="checkbox" name="report_submission_enabled" defaultChecked={editing.report_submission_enabled} />Allow volunteers in this unit to request report submission permission</label>
       {editing.id && <>
         <label className="font-semibold sm:col-span-2">Actual event details<textarea name="actual_details" rows={5} defaultValue={editing.actual_details} className="input mt-1 font-normal" placeholder="What happened, outcomes and notes" /></label>
         <Field label="Actual participants" name="total_participants" type="number" min={0} defaultValue={editing.total_participants} />

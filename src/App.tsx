@@ -16,8 +16,10 @@ import Events from './pages/Events'
 import Attendance from './pages/Attendance'
 import Camps from './pages/Camps'
 import Notifications from './pages/Notifications'
+import RudhirSena from './pages/RudhirSena'
+import VolunteerActivity from './pages/VolunteerActivity'
 
-const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports />, '/events': <Events />, '/attendance': <Attendance />, '/camps': <Camps />, '/notifications': <Notifications /> }
+const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports />, '/events': <Events />, '/attendance': <Attendance />, '/camps': <Camps />, '/notifications': <Notifications />, '/rudhir-sena': <RudhirSena />, '/my-activity': <VolunteerActivity /> }
 
 const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="mx-auto mt-24 max-w-md p-4"><div className="card"><h1 className="text-2xl font-bold">{title}</h1><div className="mt-2">{children}</div></div></div>

@@ -1,8 +1,8 @@
 # NSS LAB – National Service Scheme Management System
 
 ## Status
-Phase 1, plus volunteer entry, units, PO/APO/VS directory and report builder with permission requests.
-Other modules show "Not built yet". Not yet built within these: Excel import/export, unit transfer screen, staff photos.
+PWA and Capacitor Android/iOS projects are configured. Volunteer, staff, event, attendance, report, notification, and Rudhira Sena screens are implemented.
+Migration `012_mobile_workflows.sql` and the updated sign-in Edge Function still require review and an approved staging rollout before these new workflows can use a live Supabase project.
 
 ## Setup on Windows 11
 1. Install Node.js 22 LTS (PowerShell): `winget install OpenJS.NodeJS.LTS`, then reopen PowerShell.
@@ -14,7 +14,7 @@ Copy-Item .env.example .env.local
 notepad .env.local
 ```
 3. At https://supabase.com create a project (region: Mumbai is closest to Kerala).
-4. In the project's SQL Editor, run `supabase/migrations/001_schema.sql`, then `002_security.sql`, then `003_entry_and_reports.sql` (if you already ran 001 and 002, run only 003).
+4. For a new project, apply the numbered migrations in `supabase/migrations` once and in order. For an existing project, check which migrations are already applied and run only outstanding forward migrations; never rerun an applied migration. Test changes in staging before applying them to a live project.
 5. Copy the Project URL and the anon/publishable key from Project Settings into `.env.local`.
    Never put the `service_role` or secret key in this app.
 6. Authentication settings: turn off public sign-ups.
@@ -61,7 +61,7 @@ Supabase's free tier has limited or no downloadable backups. Before real use, sc
 - Other report formats, if any
 - Staging smoke test for Auth email verification and Edge Functions, PWA service worker
 
-- Tables for camps, tasks, reports, Rudhir Sena, notifications, certificates (added in their phases)
+- Excel import/export, unit transfer screen, staff photos, tasks, certificates and analytics
 ## Admin-managed authentication
 
 Migration `004_admin_auth.sql` adds usernames, account assignments, designations and the first-login password flag while preserving existing profiles, volunteers and units. Apply it after migrations 001–003 in the current Supabase project. Do not rerun or edit already-applied migrations.
@@ -85,3 +85,9 @@ After migration and function deployment, sign in with an existing Admin account 
 Apply `006_password_change_gate.sql` after migration 005 to enforce the first-login password requirement in database access. It blocks normal RLS-protected data until `profiles.must_change_password` is cleared.
 
 The RLS test script now applies migration 004 too. It checks the existing access rules plus profile assignment and first-login flag protections. It does not call a deployed Supabase Auth project or Edge Functions, so the live login, email verification, and password-change flows still need a staging smoke test after deployment.
+
+## Mobile workflow migration
+
+The forward-only `012_mobile_workflows.sql` migration adds volunteer blood groups, matching Rudhira Sena requests and responses, app notifications, event-specific report permission requests, and the report submission/review lifecycle. It extends the existing schema; it does not replace or reset earlier migrations. The security test script applies it only to an in-memory local database.
+
+Migration 012 and the updated `account-auth` Edge Function have not been applied or deployed to Supabase. Review and test them in an approved staging environment, then apply migration 012 once after migration 011 and deploy the updated function before enabling these screens against a live project. Do not rerun migrations already applied to an existing project.

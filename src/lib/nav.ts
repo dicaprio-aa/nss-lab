@@ -1,5 +1,5 @@
 import { LayoutGrid, Users, Building2, ClipboardCheck, CalendarDays, Tent, ListChecks, FileText, Droplet,
-  Info, Contact, Award, ChartColumn, Bell, Settings } from 'lucide-react'
+  Info, Contact, Award, ChartColumn, Bell, Settings, Activity } from 'lucide-react'
 import type { Role } from './auth'
 
 const all: Role[] = ['admin', 'po', 'apo', 'vs', 'volunteer']
@@ -9,11 +9,12 @@ export const nav = [
   { path: '/volunteers', label: 'Volunteers', icon: Users, roles: staff, phase: 0 },
   { path: '/units', label: 'NSS Units', icon: Building2, roles: staff, phase: 0 },
   { path: '/attendance', label: 'Attendance', icon: ClipboardCheck, roles: all, phase: 3 },
+  { path: '/my-activity', label: 'My Activity', icon: Activity, roles: ['volunteer'], phase: 3 },
   { path: '/events', label: 'Events', icon: CalendarDays, roles: all, phase: 3 },
   { path: '/camps', label: 'Camps', icon: Tent, roles: all, phase: 3 },
   { path: '/tasks', label: 'Tasks', icon: ListChecks, roles: all, phase: 3 },
   { path: '/reports', label: 'Reports', icon: FileText, roles: all, phase: 0 },
-  { path: '/rudhir-sena', label: 'Rudhir Sena', icon: Droplet, roles: all, phase: 5 },
+  { path: '/rudhir-sena', label: 'Rudhira Sena', icon: Droplet, roles: all, phase: 5 },
   { path: '/about', label: 'About NSS', icon: Info, roles: all, phase: 5 },
   { path: '/directory', label: 'PO / APO / VS Directory', icon: Contact, roles: all, phase: 0 },
   { path: '/certificates', label: 'Certificates', icon: Award, roles: all, phase: 5 },

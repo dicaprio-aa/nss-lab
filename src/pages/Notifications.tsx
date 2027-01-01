@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Bell, Search, Archive, CheckCircle2, Clock3 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 
@@ -9,6 +10,7 @@ type Announcement = {
   published_at: string; archived_at: string | null; all_units: boolean; announcement_units: { unit_id: string }[]
 }
 type Read = { announcement_id: string }
+type AppNotification = { id: string; notification_type: string; title: string; message: string; target_path: string; created_at: string; is_read: boolean }
 
 const categories = ['General','Academic','Event','Camp','Urgent','Rudhir Sena']
 const priorities = ['Low','Normal','High','Urgent']
@@ -18,6 +20,7 @@ export default function Notifications() {
   const [units, setUnits] = useState<Unit[]>([])
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [reads, setReads] = useState<Read[]>([])
+  const [appNotifications, setAppNotifications] = useState<AppNotification[]>([])
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Announcement>()
   const [creating, setCreating] = useState(false)
@@ -31,12 +34,13 @@ export default function Notifications() {
 
   async function refresh() {
     setLoading(true); setError('')
-    const [u, a, r] = await Promise.all([
+    const [u, a, r, app] = await Promise.all([
       supabase!.from('units').select('id,unit_number').order('unit_number'),
       supabase!.from('announcements').select('*,announcement_units(unit_id)').order('published_at',{ascending:false}),
       supabase!.from('announcement_reads').select('announcement_id'),
+      supabase!.from('app_notifications').select('id,notification_type,title,message,target_path,created_at,is_read').order('created_at',{ascending:false}),
     ])
-    if (u.error || a.error || r.error) setError(u.error?.message ?? a.error?.message ?? r.error?.message ?? 'Could not load notifications')
+    if (u.error || a.error || r.error || app.error) setError(u.error?.message ?? a.error?.message ?? r.error?.message ?? app.error?.message ?? 'Could not load notifications')
     else {
       let permitted=(u.data ?? []) as Unit[]
       if(profile!.role==='volunteer') permitted=permitted.filter(unit=>unit.id===profile!.unit_id)
@@ -49,6 +53,7 @@ export default function Notifications() {
       setUnits(permitted)
       setAnnouncements((a.data ?? []) as Announcement[])
       setReads((r.data ?? []) as Read[])
+      setAppNotifications((app.data ?? []) as AppNotification[])
     }
     setLoading(false)
   }
@@ -63,9 +68,16 @@ export default function Notifications() {
 
   async function markRead(id:string) {
     if(readIds.has(id)) return
-    const result=await supabase!.from('announcement_reads').insert({announcement_id:id,profile_id:profile!.id})
+    const result=await supabase!.from('announcement_reads').insert({announcement_id:id,profile_id:profile!.id}).select('announcement_id').single()
     if(result.error) setError(result.error.message)
     else setReads(current=>[...current,{announcement_id:id}])
+  }
+
+  async function markAppRead(item: AppNotification) {
+    if (item.is_read) return
+    const result = await supabase!.from('app_notifications').update({ is_read: true, read_at: new Date().toISOString() }).eq('id',item.id).select('id').single()
+    if (result.error) setError(`Notification was not marked read: ${result.error.message}`)
+    else setAppNotifications(current => current.map(row => row.id === item.id ? { ...row, is_read: true } : row))
   }
 
   async function save(e:FormEvent<HTMLFormElement>) {
@@ -87,7 +99,8 @@ export default function Notifications() {
       : await table.insert(row).select('id').single()
     if(result.error){setError(`Announcement not saved: ${result.error.message}`);setBusy(false);return}
     const id=result.data.id
-    await supabase!.from('announcement_units').delete().eq('announcement_id',id)
+    const deleteResult = await supabase!.from('announcement_units').delete().eq('announcement_id',id)
+    if(deleteResult.error){setError(`Announcement saved, but previous unit targeting could not be cleared: ${deleteResult.error.message}`);setBusy(false);return}
     if(!row.all_units){
       const unitRows=targetUnits.map(unit_id=>({announcement_id:id,unit_id}))
       const unitsResult=await supabase!.from('announcement_units').insert(unitRows)
@@ -112,7 +125,7 @@ export default function Notifications() {
   function startCreate(){
     setEditing(undefined);setCreating(true);setError('');setMessage('')
     setAllUnits(profile!.role==='admin')
-    setTargetUnits(profile!.unit_id?[profile!.unit_id]:[])
+    setTargetUnits(profile!.unit_id && units.some(unit=>unit.id===profile!.unit_id) ? [profile!.unit_id] : units[0] ? [units[0].id] : [])
   }
 
   if(loading) return <div className="card">Loading notifications…</div>
@@ -134,11 +147,21 @@ export default function Notifications() {
 
   return <section className="flex flex-col gap-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-sm font-bold uppercase tracking-wider text-muted">Communication</p><h1 className="text-3xl font-bold">Notifications</h1><p className="mt-1 text-muted">{unread} unread announcement{unread===1?'':'s'}</p></div>
+      <div><p className="text-sm font-bold uppercase tracking-wider text-muted">Communication</p><h1 className="text-3xl font-bold">Notifications</h1><p className="mt-1 text-muted">{unread} unread announcement{unread===1?'':'s'} · {appNotifications.filter(item=>!item.is_read).length} unread app notification{appNotifications.filter(item=>!item.is_read).length===1?'':'s'}</p></div>
       {canPublish&&<button className="btn" onClick={startCreate}>New announcement</button>}
     </div>
     {error&&<p role="alert" className="rounded-xl bg-rose/50 p-3 font-semibold">{error}</p>}
     {message&&<p role="status" className="rounded-xl bg-lavender p-3 font-semibold">{message}</p>}
+    {appNotifications.length>0&&<section className="flex flex-col gap-3"><h2 className="text-xl font-bold">App notifications</h2>{appNotifications.map(item=>{
+      const target=item.target_path.startsWith('/')&&!item.target_path.startsWith('//')?item.target_path:'/notifications'
+      return <article key={item.id} className={`card ${!item.is_read?'border-l-4 border-lavender':''}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-bold">{item.title}</h3>{!item.is_read&&<span className="chip bg-lavender">Unread</span>}</div>
+          <p className="mt-1 whitespace-pre-wrap text-muted">{item.message}</p>
+          <p className="mt-2 text-sm text-muted">{item.notification_type.replaceAll('_',' ')} · {new Date(item.created_at).toLocaleString()}</p>
+        </div><div className="flex gap-3"><Link className="btn" to={target} onClick={()=>void markAppRead(item)}>Open</Link>{!item.is_read&&<button className="font-semibold" onClick={()=>void markAppRead(item)}>Mark read</button>}</div></div>
+      </article>
+    })}</section>}
     <label className="relative"><Search size={18} className="absolute left-3 top-3 text-muted"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search announcement history" className="input pl-10"/></label>
     {visible.length===0?<div className="card text-muted">No announcements match this search.</div>:visible.map(a=>{
       const unread=!a.archived_at&&!readIds.has(a.id)
