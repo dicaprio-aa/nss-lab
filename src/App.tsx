@@ -1,0 +1,48 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './lib/auth'
+import { supabase } from './lib/supabase'
+import { nav } from './lib/nav'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import ProfilePage from './pages/Profile'
+import Volunteers from './pages/Volunteers'
+import Units from './pages/Units'
+import Directory from './pages/Directory'
+import Reports from './pages/Reports'
+
+const built: Record<string, React.ReactNode> = { '/volunteers': <Volunteers />, '/units': <Units />, '/directory': <Directory />, '/reports': <Reports /> }
+
+const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="mx-auto mt-24 max-w-md p-4"><div className="card"><h1 className="text-2xl font-bold">{title}</h1><div className="mt-2">{children}</div></div></div>
+)
+
+function Guarded() {
+  const { loading, session, profile, error } = useAuth()
+  if (loading) return <Notice title="NSS LAB">Loading…</Notice>
+  if (!session) return <Login />
+  if (!profile?.is_active) return (
+    <Notice title={error ? 'Could not load your account' : 'Account not active'}>
+      <p>{error || 'Ask your NSS admin to activate this account.'}</p>
+      <button className="btn mt-4" onClick={() => supabase!.auth.signOut()}>Sign out</button>
+    </Notice>
+  )
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="profile" element={<ProfilePage />} />
+        {nav.filter(n => n.path !== '/' && n.roles.includes(profile.role)).map(n => (
+          <Route key={n.path} path={n.path} element={built[n.path] ??
+            <div className="card"><h1 className="text-2xl font-bold">{n.label}</h1><p className="mt-2 text-muted">Not built yet. Planned for Phase {n.phase}.</p></div>} />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default function App() {
+  if (!supabase) return <Notice title="Connect Supabase">Copy <code>.env.example</code> to <code>.env.local</code>, add your project URL and anon key, then restart the dev server. See the README.</Notice>
+  return <AuthProvider><Guarded /></AuthProvider>
+}
